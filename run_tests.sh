@@ -87,7 +87,7 @@ trap abort_run HUP INT TERM
 # `assert` の行が届くのは終わってからになる。
 run_limited() {
 	perl -e '
-		use POSIX ":sys_wait_h";
+		use POSIX qw(:sys_wait_h setpgid);
 		my $limit = shift @ARGV;
 		my $log_path = "";
 		for my $i (0 .. $#ARGV - 1) {
@@ -95,22 +95,27 @@ run_limited() {
 		}
 		my $pid = fork();
 		if (!defined $pid) { exit 125; }
-		if ($pid == 0) { exec @ARGV; exit 127; }
+		# 子を自分のプロセスグループの頭にし、止めるときはグループごと止める。
+		# テストが OS.execute で起こした孫を残すと、出力の口を握ったまま居座り、一式が終わらない。
+		if ($pid == 0) { setpgid(0, 0); exec @ARGV; exit 127; }
+		setpgid($pid, $pid);
 		my $deadline = time() + $limit;
 		my $assert_at = 0;
 		while (1) {
 			if (waitpid($pid, WNOHANG) == $pid) {
 				my $status = $?;
+				# 本体が終わっても孫が残っていれば片付ける（居なければ何も起きない）。
+				kill "KILL", -$pid;
 				exit($status & 127 ? 124 : $status >> 8);
 			}
 			if (time() > $deadline) {
-				kill "KILL", $pid;
+				kill "KILL", -$pid;
 				waitpid($pid, 0);
 				exit 124;
 			}
 			# 失敗の直後にバックトレースが続くので、少しだけ書かせてから止める。
 			if ($assert_at && time() >= $assert_at) {
-				kill "KILL", $pid;
+				kill "KILL", -$pid;
 				waitpid($pid, 0);
 				exit 1;
 			}

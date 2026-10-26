@@ -252,6 +252,36 @@ if kill -0 "$hang_pid" 2>/dev/null; then
 fi
 cleanup_failure_logs "$output"
 
+# テストが起こした孫が固まっても、時間切れで孫ごと止めて先へ進む。
+# 孫が出力の口を握ったまま残ると、一式が終わらず待ち続ける。
+cat > "$work_dir/tests/grandchild_hang_test.gd" <<'GD'
+extends SceneTree
+
+func _initialize() -> void:
+	var pid_path := ProjectSettings.globalize_path("res://grandchild.pid")
+	var output: Array = []
+	OS.execute("/bin/sh", ["-c", "echo $$ > '%s'; exec sleep 300" % pid_path], output, true)
+	print("GRANDCHILD HANG TEST: PASS")
+	quit(0)
+GD
+cat > "$work_dir/tests/tests.conf" <<'CONF'
+[headless]
+grandchild_hang
+CONF
+started=$(date +%s)
+output=$(GMORN_TEST_TIMEOUT=2 "$runner_dir/run_tests.sh" headless 2>&1)
+status=$?
+elapsed=$(( $(date +%s) - started ))
+check "孫が固まっても時間切れで落ちる" 1 $status
+[ "$elapsed" -lt 30 ] || { echo "  孫が残って一式が終わらない(${elapsed}s)"; failed=$((failed + 1)); }
+grand_pid=$(cat "$work_dir/grandchild.pid" 2>/dev/null)
+if [ -n "$grand_pid" ] && kill -0 "$grand_pid" 2>/dev/null; then
+	echo "  時間切れのあとも孫が残っている(pid=$grand_pid)"
+	kill "$grand_pid" 2>/dev/null
+	failed=$((failed + 1))
+fi
+cleanup_failure_logs "$output"
+
 # 描画の枠はヘッドレスでは回らない。
 cat > "$work_dir/tests/tests.conf" <<'CONF'
 [headless]
