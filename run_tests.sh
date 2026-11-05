@@ -104,7 +104,7 @@ run_limited() {
 		while (1) {
 			if (waitpid($pid, WNOHANG) == $pid) {
 				my $status = $?;
-				# 本体が終わっても孫が残っていれば片付ける（居なければ何も起きない）。
+				# 本体が終わっても残った孫が出力を塞がないよう回収する。
 				kill "KILL", -$pid;
 				exit($status & 127 ? 124 : $status >> 8);
 			}
