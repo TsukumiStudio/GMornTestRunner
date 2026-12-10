@@ -145,3 +145,11 @@ GMORN_TEST_SILENT_ENV=MYGAME_SILENT exec tools/gmorn_test_runner/run_tests.sh "$
 ## ライセンス
 
 Unlicense（パブリックドメイン）。
+
+## 工程を分けて実行する
+
+CIから工程別に実行するときは `phase_runner.py` の `read_manifest`、`selected_manifest`、`run_manifest` を使えます。工程とsectionの対応は呼び出し側が指定し、一覧の `# phase: 名前` で検査を割り当てます。通常のランナーはこのコメントを読み飛ばします。
+
+実行結果は検査名ごとの状態と診断行、およびランナーの終了コードで返します。終了コードと、期待した検査がすべて報告されたことを呼び出し側で確認してください。
+
+部品のテストはこのリポジトリで `python3 -m unittest test_phase_runner` を実行します。
