@@ -18,6 +18,7 @@ jobs=${GMORN_TEST_JOBS:-4}
 render_jobs=${GMORN_TEST_RENDER_JOBS:-1}
 render_position=${GMORN_TEST_RENDER_POSITION:-6000,6000}
 time_scale=${GMORN_TEST_TIME_SCALE:-}
+language=${GMORN_TEST_LANGUAGE:-}
 
 if [ ! -f "$manifest" ]; then
 	echo "一覧の書き付けが無い: $manifest"
@@ -132,6 +133,14 @@ run_limited() {
 	' "$timeout_seconds" "$@"
 }
 
+run_godot() {
+	if [ -n "$language" ]; then
+		run_limited "$godot_bin" --language "$language" "$@"
+	else
+		run_limited "$godot_bin" "$@"
+	fi
+}
+
 failed=0
 
 # `N resources still in use at exit` はエンジン側の解放順で時々出る。テスト自体は
@@ -199,18 +208,18 @@ run_one() {
 	output=$(
 		# 保存先はレンダラーがシェーダーキャッシュを開く前に作る。
 		if [ "$1" != --headless ]; then
-			HOME="$home_dir" XDG_DATA_HOME="$xdg_dir" run_limited \
-				"$godot_bin" --headless --log-file "$result_dir/prepare.log" --path . \
+			HOME="$home_dir" XDG_DATA_HOME="$xdg_dir" run_godot \
+				--headless --log-file "$result_dir/prepare.log" --path . \
 				--script "$runner_dir/prepare_userdata.gd" 2>&1 || exit $?
 		fi
-		HOME="$home_dir" XDG_DATA_HOME="$xdg_dir" run_limited \
-			"$godot_bin" --log-file "$result_dir/godot.log" "$@" --path . --script "$script_path" 2>&1
+		HOME="$home_dir" XDG_DATA_HOME="$xdg_dir" run_godot \
+			--log-file "$result_dir/godot.log" "$@" --path . --script "$script_path" 2>&1
 	)
 	status=$?
 	if [ "$status" -eq 0 ] && only_exit_leak "$output"; then
 		printf '1\n' > "$result_dir/retried"
-		output=$(HOME="$home_dir" XDG_DATA_HOME="$xdg_dir" run_limited \
-			"$godot_bin" --log-file "$result_dir/godot-retry.log" "$@" --path . --script "$script_path" 2>&1)
+		output=$(HOME="$home_dir" XDG_DATA_HOME="$xdg_dir" run_godot \
+			--log-file "$result_dir/godot-retry.log" "$@" --path . --script "$script_path" 2>&1)
 		status=$?
 	fi
 	printf '%s\n' "$output" > "$output_file"
@@ -314,8 +323,8 @@ echo "並列数: $jobs / 描画並列数: ${render_jobs}（render枠は逐次）
 
 echo "起動確認"
 mkdir -p "$run_dir/boot/home" "$run_dir/boot/xdg"
-output=$(HOME="$run_dir/boot/home" XDG_DATA_HOME="$run_dir/boot/xdg" run_limited \
-	"$godot_bin" --log-file "$run_dir/boot/godot.log" --headless --path . --quit 2>&1)
+output=$(HOME="$run_dir/boot/home" XDG_DATA_HOME="$run_dir/boot/xdg" run_godot \
+	--log-file "$run_dir/boot/godot.log" --headless --path . --quit 2>&1)
 status=$?
 printf '%s\n' "$output" > "$run_dir/boot/output.log"
 noise=$(printf '%s\n' "$output" | grep -E "SCRIPT ERROR|ERROR:|Failed to load" | head -6)

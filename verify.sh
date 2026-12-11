@@ -44,6 +44,16 @@ func _initialize() -> void:
 	quit(0)
 GD
 
+# 指定した言語がテストの起動直後から有効になる。
+cat > "$work_dir/tests/language_test.gd" <<'GD'
+extends SceneTree
+
+func _initialize() -> void:
+	assert(TranslationServer.get_locale() == "es")
+	print("LANGUAGE TEST: PASS")
+	quit(0)
+GD
+
 # 印は出すが、実行時エラーも出るテスト。落ちなければならない。
 cat > "$work_dir/tests/noisy_test.gd" <<'GD'
 extends SceneTree
@@ -149,6 +159,14 @@ check "通るものだけなら成功" 0 $?
 printf '%s' "$output" | grep -q "すべて成功" || { echo "  「すべて成功」が出ない"; failed=$((failed + 1)); }
 printf '%s' "$output" | grep -q "後始末" || { echo "  後始末の枠が回っていない"; failed=$((failed + 1)); }
 printf '%s' "$output" | grep -q "並列数: 4" || { echo "  既定の並列数が4ではない"; failed=$((failed + 1)); }
+
+cat > "$work_dir/tests/tests.conf" <<'CONF'
+[headless]
+language
+CONF
+output=$(GMORN_TEST_LANGUAGE=es "$runner_dir/run_tests.sh" headless 2>&1)
+check "指定した言語でテストを起動" 0 $?
+cleanup_failure_logs "$output"
 
 # 指定した時間倍率がヘッドレスのGodotへ渡る。
 cat > "$work_dir/tests/tests.conf" <<'CONF'

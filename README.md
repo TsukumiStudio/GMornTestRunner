@@ -126,6 +126,7 @@ GMORN_TEST_SILENT_ENV=MYGAME_SILENT exec tools/gmorn_test_runner/run_tests.sh "$
 | `GMORN_TEST_MARKER` | 成功の印 | `TEST: PASS` |
 | `GMORN_TEST_RENDER_JOBS` | `[render_parallel]` の同時実行数。正の整数 | `1` |
 | `GMORN_TEST_JOBS` | 同時に走らせる本数（`--jobs`が優先） | `4` |
+| `GMORN_TEST_LANGUAGE` | Godot へ渡す `--language`（起動確認・ヘッドレス・描画） | 端末の言語 |
 | `GMORN_TEST_TIME_SCALE` | ヘッドレスでGodotへ渡す `--time-scale` | 指定なし |
 | `GMORN_TEST_SILENT_ENV` | 回している間だけ `1` にする環境変数の名前 | 無し |
 | `GMORN_TEST_RENDER_POSITION` | 描画テストの窓の位置 | `6000,6000` |
